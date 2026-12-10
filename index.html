@@ -1,0 +1,1614 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>مافيا نوار | Mafia Noir Mini App</title>
+
+  <!-- Telegram Mini App SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Cairo & Tajawal -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Cairo', 'Tajawal', 'sans-serif'],
+          },
+          colors: {
+            noir: {
+              950: '#07080c',
+              900: '#0d0f17',
+              800: '#141824',
+              700: '#1e2436',
+            },
+            crimson: {
+              400: '#fb7185',
+              500: '#e11d48',
+              600: '#be123c',
+              900: '#4c0519',
+            },
+            gold: {
+              400: '#fbbf24',
+              500: '#f59e0b',
+              600: '#d97706',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Base Mobile & Noir Styling */
+    * {
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      background-color: #07080c;
+      color: #f8fafc;
+      font-family: 'Cairo', 'Tajawal', sans-serif;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    /* Glassmorphism Panels */
+    .glass-panel {
+      background: linear-gradient(145deg, rgba(20, 24, 36, 0.88), rgba(11, 13, 20, 0.95));
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.78);
+    }
+
+    .glass-card-crimson {
+      background: linear-gradient(145deg, rgba(76, 5, 25, 0.48), rgba(15, 17, 26, 0.94));
+      border: 1px solid rgba(225, 29, 72, 0.38);
+      box-shadow: 0 0 28px rgba(225, 29, 72, 0.16);
+    }
+
+    .glass-card-gold {
+      background: linear-gradient(145deg, rgba(120, 53, 15, 0.36), rgba(15, 17, 26, 0.94));
+      border: 1px solid rgba(245, 158, 11, 0.38);
+      box-shadow: 0 0 28px rgba(245, 158, 11, 0.14);
+    }
+
+    /* 3D Role Card Flip Animation */
+    .perspective-1000 {
+      perspective: 1000px;
+    }
+
+    .transform-style-3d {
+      transform-style: preserve-3d;
+      transition: transform 0.7s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .backface-hidden {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
+    .rotate-y-180 {
+      transform: rotateY(180deg);
+    }
+
+    /* Floating & Ambient Motion */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+
+    .animate-float {
+      animation: floatSlow 4s ease-in-out infinite;
+    }
+
+    /* Morning Newspaper Texture */
+    .newspaper-paper {
+      background: radial-gradient(circle at top right, #f5ebd6, #e5d3b3);
+      color: #1c1917;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.85), inset 0 0 28px rgba(120, 80, 40, 0.25);
+    }
+
+    /* Subtle Scrollbars */
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 17, 26, 0.5);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: rgba(225, 29, 72, 0.45);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="bg-noir-950 text-slate-100 antialiased selection:bg-crimson-500 selection:text-white">
+
+  <!-- Toast Notification Container (No alert() dialogs) -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-sm pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- Main Mini App Shell -->
+  <div id="app" class="max-w-md mx-auto min-h-screen flex flex-col relative pb-6">
+
+    <!-- Dynamic Skyline Header (Night vs Dawn) -->
+    <header id="skyline-header" class="relative w-full h-44 overflow-hidden rounded-b-3xl border-b border-white/10 shadow-2xl transition-all duration-700">
+      <div id="skyline-art" class="absolute inset-0 w-full h-full"></div>
+
+      <!-- Top Bar: User Badge & Quick Modals -->
+      <div class="relative z-10 flex items-center justify-between px-4 pt-3">
+        <div class="flex items-center gap-2.5 bg-noir-950/75 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10">
+          <div id="user-avatar" class="w-7 h-7 rounded-full bg-gradient-to-tr from-crimson-600 to-amber-500 flex items-center justify-center text-xs font-black text-white shadow">
+            م
+          </div>
+          <div class="leading-tight">
+            <p id="user-display-name" class="text-xs font-bold text-white truncate max-w-[110px]">اللاعب</p>
+            <p id="tg-badge" class="text-[10px] text-amber-400/90 font-semibold">وضع الويب</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button onclick="openRolesGallery()" class="flex items-center gap-1.5 bg-noir-950/75 hover:bg-noir-800 backdrop-blur-md px-3 py-1.5 rounded-full border border-amber-500/30 text-amber-400 text-xs font-bold transition active:scale-95">
+            <span>🎭</span>
+            <span>الأدوار</span>
+          </button>
+          <button onclick="openBotGuide()" title="إعداد البوت" class="w-8 h-8 flex items-center justify-center bg-noir-950/75 hover:bg-noir-800 backdrop-blur-md rounded-full border border-white/10 text-slate-300 text-xs transition active:scale-95">
+            ⚙️
+          </button>
+        </div>
+      </div>
+
+      <!-- Header Title & Phase Status -->
+      <div class="relative z-10 flex flex-col items-center justify-center mt-4 px-4 text-center">
+        <div id="phase-pill" class="px-3 py-0.5 rounded-full text-[11px] font-extrabold tracking-wide bg-crimson-500/20 border border-crimson-500/40 text-crimson-300 mb-1">
+          مدينة الظلال • الإصدار الاحترافي
+        </div>
+        <h1 id="header-title" class="text-2xl font-black tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
+          لعبة <span class="text-crimson-500">مافيا</span>
+        </h1>
+        <p id="header-subtitle" class="text-xs text-slate-300/90 mt-0.5 font-medium">
+          الخداع، الذكاء، والبقاء للأذكى في ليل المدينة
+        </p>
+      </div>
+    </header>
+
+    <!-- ==================== SCREEN 1: HOME MENU ==================== -->
+    <main id="screen-home" class="flex-1 px-4 pt-5 flex flex-col gap-4">
+
+      <!-- Player Name Card -->
+      <div class="glass-panel rounded-2xl p-3.5 flex items-center justify-between gap-3">
+        <div class="flex-1">
+          <label for="player-name-input" class="text-[11px] text-slate-400 font-bold block mb-1">اسمك داخل اللعبة</label>
+          <input id="player-name-input" type="text" maxlength="18" placeholder="اكتب اسمك المستعار..."
+            class="w-full bg-noir-950/85 border border-white/10 focus:border-crimson-500 rounded-xl px-3 py-2 text-sm font-bold text-white outline-none transition" />
+        </div>
+        <button onclick="savePlayerName()" class="mt-5 bg-white/10 hover:bg-white/15 active:scale-95 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl border border-white/10 transition">
+          حفظ
+        </button>
+      </div>
+
+      <!-- Solo vs Smart Bots Card -->
+      <div class="glass-card-crimson rounded-3xl p-5 relative overflow-hidden">
+        <div class="flex items-start justify-between gap-3 relative z-10">
+          <div class="flex-1">
+            <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-crimson-500 text-white mb-2 shadow">
+              جاهز للعب فوراً ⚡
+            </span>
+            <h2 class="text-lg font-black text-white leading-snug">لعب فردي ضد ذكاء اصطناعي</h2>
+            <p class="text-xs text-slate-300 mt-1 leading-relaxed">
+              ادخل جولة كاملة مع لاعبين افتراضيين يتناقشون، يشككون، ويصوتون بذكاء مع راوٍ آلي متكامل.
+            </p>
+          </div>
+          <div id="home-mafia-emblem" class="w-16 h-16 shrink-0 animate-float"></div>
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-white/10 flex items-center justify-between gap-2 relative z-10">
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs text-slate-300 font-bold">العدد:</span>
+            <select id="solo-player-count" class="bg-noir-950 border border-white/15 rounded-lg px-2 py-1 text-xs font-extrabold text-amber-400 outline-none">
+              <option value="6">6 لاعبين (سريع)</option>
+              <option value="8" selected>8 لاعبين (مثالي)</option>
+              <option value="10">10 لاعبين (ملحمي)</option>
+            </select>
+          </div>
+          <button onclick="startSoloGame()" class="bg-gradient-to-l from-crimson-600 to-rose-500 hover:from-crimson-500 hover:to-rose-400 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl shadow-lg shadow-crimson-600/30 transition active:scale-95 flex items-center gap-2">
+            <span>ابدأ الجولة</span>
+            <span>◀</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Multiplayer Room Card -->
+      <div class="glass-card-gold rounded-3xl p-5 relative overflow-hidden">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex-1">
+            <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40 mb-2">
+              غرف ودعوات تيليجرام 🌐
+            </span>
+            <h2 class="text-lg font-black text-white leading-snug">غرفة لعب جماعي</h2>
+            <p class="text-xs text-slate-300 mt-1 leading-relaxed">
+              أنشئ غرفة خاصة، شارك كود الدعوة عبر تيليجرام، وخصص الأدوار قبل بدء الجولة.
+            </p>
+          </div>
+          <div id="home-detective-emblem" class="w-16 h-16 shrink-0"></div>
+        </div>
+
+        <div class="mt-4 grid grid-cols-2 gap-2.5">
+          <button onclick="createRoom()" class="bg-gradient-to-l from-amber-500 to-yellow-500 text-noir-950 font-black text-xs py-3 px-3 rounded-xl shadow-lg shadow-amber-500/20 transition active:scale-95">
+            + إنشاء غرفة جديدة
+          </button>
+          <div class="flex items-center bg-noir-950/90 border border-white/15 rounded-xl overflow-hidden pr-2">
+            <input id="join-room-code" type="text" maxlength="5" placeholder="كود الغرفة" class="w-full bg-transparent text-xs font-black uppercase text-center text-white outline-none tracking-widest" />
+            <button onclick="joinRoom()" class="bg-white/10 hover:bg-white/20 text-amber-400 font-extrabold text-xs px-3 py-3 transition">
+              دخول
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Roles Strip Preview -->
+      <div class="glass-panel rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-extrabold text-white flex items-center gap-1.5">
+            <span>🃏</span>
+            <span>شخصيات المدينة</span>
+          </h3>
+          <button onclick="openRolesGallery()" class="text-xs text-amber-400 font-bold hover:underline">
+            عرض الكل ←
+          </button>
+        </div>
+        <div id="home-role-strip" class="grid grid-cols-5 gap-2"></div>
+      </div>
+
+    </main>
+
+    <!-- ==================== SCREEN 2: ROOM LOBBY ==================== -->
+    <section id="screen-lobby" class="hidden flex-1 px-4 pt-5 flex flex-col gap-4">
+      <div class="glass-panel rounded-3xl p-5 text-center relative">
+        <button onclick="leaveLobby()" class="absolute top-4 right-4 text-xs text-slate-400 hover:text-white bg-white/5 px-2.5 py-1 rounded-lg">
+          ✕ خروج
+        </button>
+        <p class="text-xs text-slate-400 font-bold">كود الغرفة السري</p>
+        <div class="flex items-center justify-center gap-2 mt-1">
+          <span id="lobby-room-code" class="text-3xl font-black tracking-[0.25em] text-amber-400 bg-noir-950 px-5 py-2 rounded-2xl border border-amber-500/30">
+            MAF77
+          </span>
+          <button onclick="copyRoomCode()" class="bg-white/10 hover:bg-white/15 p-3 rounded-2xl text-sm active:scale-95 transition" title="نسخ الكود">
+            📋
+          </button>
+        </div>
+
+        <button onclick="shareRoomToTelegram()" class="mt-3 w-full bg-[#24A1DE] hover:bg-[#1f8ec4] text-white font-extrabold text-xs py-3 rounded-xl shadow-lg flex items-center justify-center gap-2 transition active:scale-95">
+          <span>✈️</span>
+          <span>دعوة الأصدقاء عبر تيليجرام</span>
+        </button>
+      </div>
+
+      <!-- Role Toggles -->
+      <div class="glass-panel rounded-2xl p-4">
+        <h3 class="text-xs font-extrabold text-amber-400 mb-2.5">⚙️ إعدادات الأدوار في الغرفة</h3>
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <label class="bg-noir-950/80 border border-emerald-500/30 rounded-xl p-2 cursor-pointer flex flex-col items-center gap-1">
+            <input type="checkbox" id="toggle-doctor" checked class="accent-emerald-500" />
+            <span class="text-xs font-bold text-emerald-400">الطبيب</span>
+          </label>
+          <label class="bg-noir-950/80 border border-amber-500/30 rounded-xl p-2 cursor-pointer flex flex-col items-center gap-1">
+            <input type="checkbox" id="toggle-detective" checked class="accent-amber-500" />
+            <span class="text-xs font-bold text-amber-400">المحقق</span>
+          </label>
+          <label class="bg-noir-950/80 border border-purple-500/30 rounded-xl p-2 cursor-pointer flex flex-col items-center gap-1">
+            <input type="checkbox" id="toggle-sniper" checked class="accent-purple-500" />
+            <span class="text-xs font-bold text-purple-400">القناص</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Lobby Players -->
+      <div class="glass-panel rounded-2xl p-4 flex-1 flex flex-col">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-extrabold text-white">اللاعبون في الغرفة (<span id="lobby-player-count">1</span>/12)</h3>
+          <button onclick="addSimulatedFriendToLobby()" class="text-[11px] bg-white/10 hover:bg-white/15 text-amber-300 px-2.5 py-1 rounded-lg font-bold">
+            + إضافة لاعب
+          </button>
+        </div>
+        <div id="lobby-players-list" class="space-y-2 flex-1 overflow-y-auto max-h-56"></div>
+
+        <button onclick="startLobbyMatch()" class="mt-4 w-full bg-gradient-to-l from-crimson-600 to-rose-500 text-white font-black text-sm py-3.5 rounded-2xl shadow-lg shadow-crimson-600/30 transition active:scale-95">
+          توزيع الأدوار وبدء اللعب 🔥
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 3: SECRET ROLE REVEAL ==================== -->
+    <section id="screen-role-reveal" class="hidden flex-1 px-4 pt-5 flex flex-col items-center justify-between">
+      <div class="text-center">
+        <span class="text-xs font-bold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-3 py-1 rounded-full">
+          سري للغاية • لا تدع أحداً يرى شاشتك
+        </span>
+        <h2 class="text-xl font-black text-white mt-2">بطاقة هويتك الليلة</h2>
+        <p class="text-xs text-slate-400 mt-0.5">اضغط على البطاقة لكشف دورك السري</p>
+      </div>
+
+      <div class="w-full max-w-[290px] h-[370px] perspective-1000 my-4 cursor-pointer" onclick="flipSecretCard()">
+        <div id="secret-card-inner" class="relative w-full h-full transform-style-3d">
+          <!-- Card Back -->
+          <div class="absolute inset-0 backface-hidden rounded-3xl glass-card-crimson border-2 border-amber-500/40 p-6 flex flex-col items-center justify-center text-center shadow-2xl">
+            <div class="w-24 h-24 rounded-full bg-noir-950/90 border border-amber-500/40 flex items-center justify-center mb-4 shadow-inner">
+              <span class="text-4xl">🕵️‍♂️</span>
+            </div>
+            <p class="text-xs uppercase tracking-widest text-amber-400 font-extrabold">ملف سري مختوم</p>
+            <h3 class="text-xl font-black text-white mt-1">اضغط لكشف دورك</h3>
+            <p class="text-xs text-slate-400 mt-3 leading-relaxed">
+              تأكد أن لا أحد ينظر إلى شاشة جوالك قبل فتح البطاقة
+            </p>
+            <div class="mt-6 px-4 py-1.5 rounded-full bg-white/10 text-xs font-bold text-white animate-pulse">
+              👆 اضغط هنا
+            </div>
+          </div>
+
+          <!-- Card Front -->
+          <div id="secret-card-front" class="absolute inset-0 backface-hidden rotate-y-180 rounded-3xl glass-panel border-2 border-crimson-500/50 p-5 flex flex-col items-center justify-between text-center shadow-2xl overflow-hidden"></div>
+        </div>
+      </div>
+
+      <button id="btn-enter-night" onclick="startNightPhase()" disabled class="w-full bg-gradient-to-l from-crimson-600 to-rose-500 disabled:opacity-40 disabled:pointer-events-none text-white font-black text-sm py-3.5 rounded-2xl shadow-lg transition active:scale-95">
+        فهمت دوري • دخول الليلة الأولى 🌙
+      </button>
+    </section>
+
+    <!-- ==================== SCREEN 4: ACTIVE GAMEPLAY ==================== -->
+    <section id="screen-game" class="hidden flex-1 px-4 pt-4 flex flex-col gap-3">
+
+      <!-- Top Status Strip -->
+      <div class="glass-panel rounded-2xl px-3.5 py-2.5 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span id="game-round-badge" class="bg-crimson-500/20 text-crimson-300 border border-crimson-500/40 text-xs font-black px-2.5 py-1 rounded-lg">
+            الليلة 1
+          </span>
+          <button onclick="peekMyRole()" class="bg-white/10 hover:bg-white/15 text-xs font-bold px-2.5 py-1 rounded-lg text-amber-300 flex items-center gap-1">
+            <span>👁️</span>
+            <span id="my-role-mini-label">دوري</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5 bg-noir-950 px-3 py-1 rounded-xl border border-white/10">
+          <span class="text-xs">⏳</span>
+          <span id="phase-timer" class="text-sm font-black text-amber-400 tabular-nums">00:25</span>
+        </div>
+      </div>
+
+      <!-- NIGHT PHASE -->
+      <div id="subview-night" class="flex-1 flex flex-col gap-3">
+        <div id="night-narrator-box" class="glass-card-crimson rounded-2xl p-4 relative overflow-hidden">
+          <div class="flex items-center gap-3">
+            <div id="night-role-icon" class="w-14 h-14 shrink-0"></div>
+            <div>
+              <h3 id="night-action-title" class="text-base font-black text-white">المدينة تغط في النوم...</h3>
+              <p id="night-action-desc" class="text-xs text-slate-300 mt-0.5 leading-relaxed">
+                اختر هدفك بحكمة قبل أن ينتهي الوقت.
+              </p>
+            </div>
+          </div>
+          <div id="detective-result-box" class="hidden mt-3 p-3 rounded-xl bg-noir-950/90 border border-amber-500/40 text-xs font-bold"></div>
+        </div>
+
+        <div class="glass-panel rounded-2xl p-3.5 flex-1 flex flex-col">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-extrabold text-slate-300">اختر لاعباً من القائمة:</span>
+            <span id="alive-counter" class="text-[11px] text-emerald-400 font-bold">8 أحياء</span>
+          </div>
+          <div id="night-targets-grid" class="grid grid-cols-2 gap-2.5 overflow-y-auto max-h-64"></div>
+        </div>
+
+        <button id="btn-confirm-night" onclick="confirmNightAction()" class="w-full bg-gradient-to-l from-crimson-600 to-rose-500 text-white font-black text-sm py-3.5 rounded-2xl shadow-lg transition active:scale-95">
+          تأكيد اختيار الليلة ✓
+        </button>
+      </div>
+
+      <!-- MORNING NEWSPAPER PHASE -->
+      <div id="subview-morning" class="hidden flex-1 flex flex-col justify-between gap-4">
+        <div class="newspaper-paper rounded-3xl p-5 border-4 border-stone-800 relative overflow-hidden">
+          <div class="border-b-2 border-stone-800 pb-2 mb-3 flex items-center justify-between">
+            <span class="text-[10px] font-black uppercase tracking-wider text-stone-700">العدد الصباحي الخاص</span>
+            <span id="newspaper-day-label" class="text-xs font-black text-stone-900">اليوم 1</span>
+          </div>
+          <h2 class="text-2xl font-black text-center text-stone-950 tracking-tight border-b border-stone-400 pb-2">
+            📰 صحيفة صدى المدينة
+          </h2>
+          <div id="morning-report-content" class="mt-4 text-center"></div>
+        </div>
+
+        <button onclick="startDayDiscussion()" class="w-full bg-gradient-to-l from-amber-500 to-yellow-500 text-noir-950 font-black text-sm py-3.5 rounded-2xl shadow-lg transition active:scale-95">
+          الانتقال إلى ساحة النقاش والتصويت ☀️
+        </button>
+      </div>
+
+      <!-- DAY DISCUSSION & VOTING PHASE -->
+      <div id="subview-day" class="hidden flex-1 flex flex-col gap-3">
+        <div class="glass-panel rounded-2xl p-3 flex flex-col h-44">
+          <div class="flex items-center justify-between pb-1.5 mb-1.5 border-b border-white/10">
+            <span class="text-xs font-extrabold text-amber-400">💬 نقاش الساحة</span>
+            <span class="text-[10px] text-slate-400">راقب التناقضات!</span>
+          </div>
+          <div id="day-chat-feed" class="flex-1 overflow-y-auto space-y-2 pr-1 text-xs"></div>
+          <div class="mt-2 flex items-center gap-1.5">
+            <input id="day-chat-input" type="text" maxlength="80" placeholder="اكتب اتهامك أو دفاعك..."
+              onkeydown="if(event.key==='Enter') sendDayChat()"
+              class="flex-1 bg-noir-950 border border-white/15 rounded-xl px-3 py-1.5 text-xs text-white outline-none focus:border-amber-400" />
+            <button onclick="sendDayChat()" class="bg-amber-500 text-noir-950 font-black text-xs px-3 py-1.5 rounded-xl active:scale-95">
+              إرسال
+            </button>
+          </div>
+        </div>
+
+        <div class="glass-panel rounded-2xl p-3.5 flex-1 flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-extrabold text-white">🗳️ صندوق التصويت (اضغط للتصويت ضد مشتبه به)</span>
+          </div>
+          <div id="day-vote-grid" class="grid grid-cols-2 gap-2 overflow-y-auto max-h-48"></div>
+        </div>
+
+        <button onclick="concludeDayVoting()" class="w-full bg-gradient-to-l from-crimson-600 to-rose-500 text-white font-black text-sm py-3 rounded-2xl shadow-lg transition active:scale-95">
+          حسم التصويت وإعلان النتيجة ⚖️
+        </button>
+      </div>
+
+    </section>
+
+    <!-- ==================== SCREEN 5: VICTORY ==================== -->
+    <section id="screen-victory" class="hidden flex-1 px-4 pt-5 flex flex-col justify-between gap-4">
+      <div id="victory-banner" class="glass-card-gold rounded-3xl p-6 text-center relative overflow-hidden"></div>
+
+      <div class="glass-panel rounded-2xl p-4 flex-1 overflow-y-auto max-h-72">
+        <h3 class="text-xs font-extrabold text-slate-300 mb-3">🎭 كشف هوية جميع اللاعبين</h3>
+        <div id="victory-cast-list" class="space-y-2"></div>
+      </div>
+
+      <button onclick="resetToHome()" class="w-full bg-gradient-to-l from-amber-500 to-yellow-500 text-noir-950 font-black text-sm py-3.5 rounded-2xl shadow-lg transition active:scale-95">
+        العودة للقائمة الرئيسية 🔄
+      </button>
+    </section>
+
+  </div>
+
+  <!-- ==================== MODAL: ROLES GALLERY ==================== -->
+  <div id="modal-roles" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass-panel w-full max-w-md rounded-3xl p-5 max-h-[88vh] flex flex-col border border-amber-500/30">
+      <div class="flex items-center justify-between pb-3 border-b border-white/10">
+        <h2 class="text-lg font-black text-white flex items-center gap-2">
+          <span>🎭</span>
+          <span>دليل الشخصيات والقوانين</span>
+        </h2>
+        <button onclick="closeRolesGallery()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white text-sm font-bold">✕</button>
+      </div>
+      <div id="roles-gallery-list" class="flex-1 overflow-y-auto space-y-3 my-3 pr-1"></div>
+      <button onclick="closeRolesGallery()" class="w-full bg-white/10 hover:bg-white/15 text-white font-bold text-xs py-3 rounded-xl">
+        إغلاق الدليل
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: BOT SETUP GUIDE ==================== -->
+  <div id="modal-bot" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass-panel w-full max-w-md rounded-3xl p-5 border border-white/15">
+      <div class="flex items-center justify-between pb-3 border-b border-white/10">
+        <h2 class="text-base font-black text-white">⚙️ ربط الميني آب ببوت تيليجرام</h2>
+        <button onclick="closeBotGuide()" class="w-8 h-8 rounded-full bg-white/10 text-white text-xs">✕</button>
+      </div>
+      <div class="mt-3 space-y-2.5 text-xs text-slate-300 leading-relaxed">
+        <div class="bg-noir-950/90 p-3 rounded-xl border border-emerald-500/30">
+          <p class="font-bold text-emerald-400">1. تفعيل GitHub Pages</p>
+          <p class="mt-1 text-slate-400">احفظ الملف باسم <code class="text-amber-300">index.html</code> في المستودع ثم فعّل Pages من Settings ← Pages ← فرع main.</p>
+        </div>
+        <div class="bg-noir-950/90 p-3 rounded-xl border border-amber-500/30">
+          <p class="font-bold text-amber-400">2. الربط عبر @BotFather</p>
+          <p class="mt-1 text-slate-400">أرسل <code class="text-amber-300">/newapp</code> في @BotFather وضع رابط GitHub Pages ليعمل مباشرة داخل بوتك.</p>
+        </div>
+      </div>
+      <button onclick="closeBotGuide()" class="mt-4 w-full bg-amber-500 text-noir-950 font-black text-xs py-3 rounded-xl">
+        تم
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CUSTOM SVG CHARACTER PORTRAITS & CITY SKYLINE ARTWORK
+    // =========================================================================
+    const ROLE_DATA = {
+      mafia: {
+        id: 'mafia',
+        name: 'المافيا (العراب)',
+        team: 'فريق المافيا',
+        teamColor: 'text-crimson-400',
+        badgeBg: 'bg-crimson-500/20 border-crimson-500/40 text-crimson-300',
+        borderColor: 'border-crimson-500/60',
+        ability: 'يستيقظ ليلاً مع بقية المافيا لاغتيال أحد سكان المدينة سراً.',
+        tip: 'تظاهر بالبراءة نهاراً، ووجه الشكوك بذكاء نحو المواطنين الهادئين.',
+        svg: `
+          <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-lg">
+            <defs>
+              <radialGradient id="crimsonMoon" cx="50%" cy="40%" r="50%">
+                <stop offset="0%" stop-color="#f43f5e"/>
+                <stop offset="70%" stop-color="#881337"/>
+                <stop offset="100%" stop-color="#090a0f"/>
+              </radialGradient>
+            </defs>
+            <circle cx="60" cy="60" r="56" fill="url(#crimsonMoon)"/>
+            <path d="M22 112 C24 85, 42 78, 60 78 C78 78, 96 85, 98 112 Z" fill="#0f111a"/>
+            <polygon points="52,78 68,78 60,102" fill="#f8fafc"/>
+            <polygon points="58,80 62,80 64,98 60,104 56,98" fill="#e11d48"/>
+            <ellipse cx="60" cy="56" rx="17" ry="20" fill="#1e2230"/>
+            <ellipse cx="53" cy="55" rx="3.5" ry="1.8" fill="#fb7185"/>
+            <ellipse cx="67" cy="55" rx="3.5" ry="1.8" fill="#fb7185"/>
+            <ellipse cx="60" cy="43" rx="34" ry="7" fill="#090a0f"/>
+            <path d="M38 43 C40 24, 80 24, 82 43 Z" fill="#141824"/>
+            <rect x="39" y="38" width="42" height="4" rx="2" fill="#e11d48"/>
+          </svg>
+        `
+      },
+      doctor: {
+        id: 'doctor',
+        name: 'الطبيب الميداني',
+        team: 'فريق المواطنين',
+        teamColor: 'text-emerald-400',
+        badgeBg: 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300',
+        borderColor: 'border-emerald-500/60',
+        ability: 'يختار كل ليلة شخصاً واحداً (أو نفسه) لحمايته من رصاص المافيا.',
+        tip: 'لا تكشف دورك مبكراً حتى لا تصبح الهدف الأول للمافيا.',
+        svg: `
+          <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-lg">
+            <defs>
+              <radialGradient id="emeraldAura" cx="50%" cy="45%" r="50%">
+                <stop offset="0%" stop-color="#10b981"/>
+                <stop offset="70%" stop-color="#064e3b"/>
+                <stop offset="100%" stop-color="#090a0f"/>
+              </radialGradient>
+            </defs>
+            <circle cx="60" cy="60" r="56" fill="url(#emeraldAura)"/>
+            <path d="M22 112 C25 84, 42 78, 60 78 C78 78, 95 84, 98 112 Z" fill="#e2e8f0"/>
+            <path d="M46 78 C46 95, 74 95, 74 78" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>
+            <circle cx="60" cy="96" r="4.5" fill="#10b981" stroke="#0f172a" stroke-width="2"/>
+            <ellipse cx="60" cy="55" rx="16" ry="19" fill="#fed7aa"/>
+            <path d="M43 46 C44 30, 76 30, 77 46 Z" fill="#f8fafc"/>
+            <rect x="57" y="33" width="6" height="12" rx="1" fill="#10b981"/>
+            <rect x="54" y="36" width="12" height="6" rx="1" fill="#10b981"/>
+            <circle cx="54" cy="54" r="2.2" fill="#0f172a"/>
+            <circle cx="66" cy="54" r="2.2" fill="#0f172a"/>
+            <path d="M47 59 Q60 64 73 59 L70 71 Q60 75 50 71 Z" fill="#34d399"/>
+          </svg>
+        `
+      },
+      detective: {
+        id: 'detective',
+        name: 'المحقق السري',
+        team: 'فريق المواطنين',
+        teamColor: 'text-amber-400',
+        badgeBg: 'bg-amber-500/20 border-amber-500/40 text-amber-300',
+        borderColor: 'border-amber-500/60',
+        ability: 'يفحص ملف لاعب واحد كل ليلة ليعرف هل هو مافيا أم مواطن بريء.',
+        tip: 'اجمع الأدلة بصمت، وعندما تمسك خيطاً قوياً قُد التصويت بذكاء.',
+        svg: `
+          <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-lg">
+            <defs>
+              <radialGradient id="amberSpot" cx="50%" cy="45%" r="50%">
+                <stop offset="0%" stop-color="#f59e0b"/>
+                <stop offset="70%" stop-color="#78350f"/>
+                <stop offset="100%" stop-color="#090a0f"/>
+              </radialGradient>
+            </defs>
+            <circle cx="60" cy="60" r="56" fill="url(#amberSpot)"/>
+            <path d="M22 112 C25 84, 42 78, 60 78 C78 78, 95 84, 98 112 Z" fill="#92400e"/>
+            <polygon points="48,78 60,96 72,78" fill="#fef3c7"/>
+            <ellipse cx="60" cy="54" rx="16" ry="18" fill="#fde68a"/>
+            <ellipse cx="60" cy="41" rx="30" ry="6" fill="#451a03"/>
+            <path d="M42 41 C44 26, 76 26, 78 41 Z" fill="#78350f"/>
+            <circle cx="53" cy="53" r="2.2" fill="#1c1917"/>
+            <circle cx="67" cy="53" r="2.2" fill="#1c1917"/>
+            <circle cx="80" cy="76" r="12" fill="rgba(254,243,199,0.35)" stroke="#fbbf24" stroke-width="3.5"/>
+            <line x1="89" y1="85" x2="100" y2="98" stroke="#451a03" stroke-width="5" stroke-linecap="round"/>
+          </svg>
+        `
+      },
+      sniper: {
+        id: 'sniper',
+        name: 'القناص الحر',
+        team: 'فريق المواطنين',
+        teamColor: 'text-purple-400',
+        badgeBg: 'bg-purple-500/20 border-purple-500/40 text-purple-300',
+        borderColor: 'border-purple-500/60',
+        ability: 'يملك رصاصة واحدة طوال اللعبة؛ يمكنه تصفية من يشك أنه مافيا ليلاً.',
+        tip: 'لا تتسرع بإطلاق النار! رصاصتك قد تنقذ المدينة أو تقتل بريئاً.',
+        svg: `
+          <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-lg">
+            <defs>
+              <radialGradient id="purpleNight" cx="50%" cy="45%" r="50%">
+                <stop offset="0%" stop-color="#9333ea"/>
+                <stop offset="70%" stop-color="#3b0764"/>
+                <stop offset="100%" stop-color="#090a0f"/>
+              </radialGradient>
+            </defs>
+            <circle cx="60" cy="60" r="56" fill="url(#purpleNight)"/>
+            <path d="M24 112 C28 84, 42 78, 60 78 C78 78, 92 84, 96 112 Z" fill="#1e1b4b"/>
+            <path d="M40 56 C40 30, 80 30, 80 56 C80 72, 70 78, 60 78 C50 78, 40 72, 40 56 Z" fill="#0f172a"/>
+            <rect x="46" y="49" width="28" height="7" rx="3.5" fill="#c084fc"/>
+            <circle cx="84" cy="40" r="14" fill="none" stroke="#f43f5e" stroke-width="2"/>
+            <line x1="84" y1="22" x2="84" y2="58" stroke="#f43f5e" stroke-width="1.5"/>
+            <line x1="66" y1="40" x2="102" y2="40" stroke="#f43f5e" stroke-width="1.5"/>
+          </svg>
+        `
+      },
+      citizen: {
+        id: 'citizen',
+        name: 'مواطن شريف',
+        team: 'فريق المواطنين',
+        teamColor: 'text-sky-400',
+        badgeBg: 'bg-sky-500/20 border-sky-500/40 text-sky-300',
+        borderColor: 'border-sky-500/60',
+        ability: 'لا يملك قدرة ليلية، لكن صوته وتحليله في النهار هما سلاح المدينة.',
+        tip: 'راقب من يدافع عن من، ومن يغير رأيه فجأة وقت التصويت.',
+        svg: `
+          <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-lg">
+            <defs>
+              <radialGradient id="skyTwilight" cx="50%" cy="45%" r="50%">
+                <stop offset="0%" stop-color="#0284c7"/>
+                <stop offset="70%" stop-color="#0c4a6e"/>
+                <stop offset="100%" stop-color="#090a0f"/>
+              </radialGradient>
+            </defs>
+            <circle cx="60" cy="60" r="56" fill="url(#skyTwilight)"/>
+            <path d="M24 112 C27 84, 42 78, 60 78 C78 78, 93 84, 96 112 Z" fill="#1e293b"/>
+            <polygon points="50,78 60,94 70,78" fill="#38bdf8"/>
+            <ellipse cx="60" cy="55" rx="16" ry="19" fill="#fed7aa"/>
+            <path d="M43 50 C43 32, 77 32, 77 50 C74 40, 46 40, 43 50 Z" fill="#334155"/>
+            <circle cx="54" cy="54" r="2.2" fill="#0f172a"/>
+            <circle cx="66" cy="54" r="2.2" fill="#0f172a"/>
+            <path d="M54 64 Q60 68 66 64" fill="none" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        `
+      }
+    };
+
+    function renderSkyline(mode = 'night') {
+      const container = document.getElementById('skyline-art');
+      if (mode === 'day') {
+        container.innerHTML = `
+          <svg viewBox="0 0 400 180" preserveAspectRatio="none" class="w-full h-full">
+            <defs>
+              <linearGradient id="daySky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#7c2d12"/>
+                <stop offset="55%" stop-color="#d97706"/>
+                <stop offset="100%" stop-color="#0d0f17"/>
+              </linearGradient>
+            </defs>
+            <rect width="400" height="180" fill="url(#daySky)"/>
+            <circle cx="320" cy="52" r="28" fill="#fef08a" opacity="0.85"/>
+            <path d="M0,180 L0,125 L28,125 L28,98 L55,98 L55,130 L85,130 L85,82 L118,82 L118,120 L155,120 L155,70 L185,70 L185,112 L225,112 L225,88 L260,88 L260,128 L305,128 L305,95 L345,95 L345,122 L400,122 L400,180 Z" fill="#090a0f"/>
+          </svg>
+        `;
+      } else {
+        container.innerHTML = `
+          <svg viewBox="0 0 400 180" preserveAspectRatio="none" class="w-full h-full">
+            <defs>
+              <linearGradient id="nightSky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#05060a"/>
+                <stop offset="60%" stop-color="#2a0815"/>
+                <stop offset="100%" stop-color="#0d0f17"/>
+              </linearGradient>
+            </defs>
+            <rect width="400" height="180" fill="url(#nightSky)"/>
+            <circle cx="45" cy="28" r="1.2" fill="#fff" opacity="0.7"/>
+            <circle cx="110" cy="18" r="1.5" fill="#fff" opacity="0.8"/>
+            <circle cx="195" cy="32" r="1" fill="#fff" opacity="0.6"/>
+            <circle cx="270" cy="22" r="1.4" fill="#fff" opacity="0.8"/>
+            <circle cx="330" cy="48" r="24" fill="#e11d48" opacity="0.85"/>
+            <circle cx="330" cy="48" r="34" fill="#e11d48" opacity="0.18"/>
+            <path d="M0,180 L0,120 L30,120 L30,92 L60,92 L60,128 L92,128 L92,76 L126,76 L126,118 L160,118 L160,64 L194,64 L194,112 L234,112 L234,84 L268,84 L268,125 L312,125 L312,90 L352,90 L352,118 L400,118 L400,180 Z" fill="#07080c"/>
+            <rect x="102" y="88" width="4" height="6" fill="#fbbf24" opacity="0.7"/>
+            <rect x="170" y="78" width="4" height="6" fill="#fbbf24" opacity="0.6"/>
+            <rect x="178" y="92" width="4" height="6" fill="#e11d48" opacity="0.8"/>
+          </svg>
+        `;
+      }
+    }
+
+    // =========================================================================
+    // 2. TELEGRAM MINI APP SDK & UI FEEDBACK
+    // =========================================================================
+    const tg = window.Telegram?.WebApp;
+    let currentUser = {
+      id: 'user_local',
+      name: 'اللاعب البطل',
+      isTelegram: false
+    };
+
+    function initTelegramIntegration() {
+      if (tg) {
+        try {
+          tg.ready();
+          tg.expand();
+          tg.setHeaderColor?.('#07080c');
+          tg.setBackgroundColor?.('#07080c');
+
+          const tgUser = tg.initDataUnsafe?.user;
+          if (tgUser) {
+            currentUser.id = String(tgUser.id);
+            currentUser.name = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ') || tgUser.username || 'عضو تيليجرام';
+            currentUser.isTelegram = true;
+            document.getElementById('tg-badge').textContent = 'متصل عبر تيليجرام ✓';
+            document.getElementById('tg-badge').className = 'text-[10px] text-emerald-400 font-bold';
+          }
+        } catch (err) {
+          console.warn('Telegram SDK fallback:', err);
+        }
+      }
+      updateUserUI();
+    }
+
+    function updateUserUI() {
+      document.getElementById('user-display-name').textContent = currentUser.name;
+      document.getElementById('player-name-input').value = currentUser.name;
+      document.getElementById('user-avatar').textContent = currentUser.name.trim().charAt(0) || 'م';
+    }
+
+    function savePlayerName() {
+      const val = document.getElementById('player-name-input').value.trim();
+      if (!val) {
+        showToast('اكتب اسماً صحيحاً أولاً!', 'error');
+        return;
+      }
+      currentUser.name = val;
+      updateUserUI();
+      haptic('light');
+      showToast(`تم حفظ الاسم: ${val}`, 'success');
+    }
+
+    function haptic(type = 'medium') {
+      try {
+        if (tg?.HapticFeedback) {
+          if (type === 'success' || type === 'error') {
+            tg.HapticFeedback.notificationOccurred(type);
+          } else {
+            tg.HapticFeedback.impactOccurred(type);
+          }
+        }
+      } catch (_) {}
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const styles = {
+        info: 'border-amber-500/50 bg-noir-900/95 text-amber-200',
+        success: 'border-emerald-500/50 bg-noir-900/95 text-emerald-300',
+        error: 'border-crimson-500/60 bg-noir-900/95 text-crimson-300'
+      };
+      const toast = document.createElement('div');
+      toast.className = `px-4 py-2.5 rounded-2xl border backdrop-blur-md text-xs font-extrabold text-center shadow-2xl transition-all duration-300 ${styles[type] || styles.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 2600);
+    }
+
+    // =========================================================================
+    // 3. GAME ENGINE & AUTOMATED NARRATOR
+    // =========================================================================
+    const BOT_NAMES = [
+      'فيصل', 'سارة', 'نواف', 'ريم', 'طلال', 'شهد', 'بدر', 'العنود', 'خالد', 'لمى', 'زياد', 'مها'
+    ];
+
+    const AVATAR_GRADIENTS = [
+      'from-rose-600 to-amber-500',
+      'from-emerald-600 to-teal-400',
+      'from-indigo-600 to-sky-400',
+      'from-purple-600 to-pink-500',
+      'from-amber-600 to-yellow-400',
+      'from-cyan-600 to-blue-500'
+    ];
+
+    let gameState = {
+      mode: 'solo',
+      roomCode: '',
+      players: [],
+      round: 1,
+      selectedNightTarget: null,
+      sniperUsed: false,
+      detectiveInspectedId: null,
+      selectedVoteTarget: null,
+      votes: {},
+      timerInterval: null,
+      timeLeft: 25,
+      cardFlipped: false,
+      lobbyMembers: []
+    };
+
+    function switchScreen(screenId) {
+      ['screen-home', 'screen-lobby', 'screen-role-reveal', 'screen-game', 'screen-victory'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+      document.getElementById(screenId).classList.remove('hidden');
+    }
+
+    function assignRoles(playerList, options = { doctor: true, detective: true, sniper: true }) {
+      const count = playerList.length;
+      const mafiaCount = count >= 9 ? 3 : (count >= 6 ? 2 : 1);
+      const pool = [];
+
+      for (let i = 0; i < mafiaCount; i++) pool.push('mafia');
+      if (options.doctor) pool.push('doctor');
+      if (options.detective) pool.push('detective');
+      if (options.sniper && count >= 7) pool.push('sniper');
+      while (pool.length < count) pool.push('citizen');
+
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+
+      return playerList.map((p, idx) => ({
+        ...p,
+        role: pool[idx],
+        isAlive: true,
+        avatarColor: AVATAR_GRADIENTS[idx % AVATAR_GRADIENTS.length]
+      }));
+    }
+
+    function startSoloGame() {
+      haptic('medium');
+      const count = parseInt(document.getElementById('solo-player-count').value, 10) || 8;
+      const bots = [...BOT_NAMES].sort(() => Math.random() - 0.5).slice(0, count - 1);
+
+      const rawPlayers = [
+        { id: currentUser.id, name: currentUser.name, isHuman: true },
+        ...bots.map((name, idx) => ({ id: `bot_${idx + 1}`, name, isHuman: false }))
+      ];
+
+      gameState.mode = 'solo';
+      gameState.players = assignRoles(rawPlayers);
+      gameState.round = 1;
+      gameState.sniperUsed = false;
+      gameState.cardFlipped = false;
+
+      prepareRoleRevealScreen();
+    }
+
+    // =========================================================================
+    // 4. ROLE REVEAL CARD
+    // =========================================================================
+    function prepareRoleRevealScreen() {
+      switchScreen('screen-role-reveal');
+      renderSkyline('night');
+      document.getElementById('phase-pill').textContent = 'توزيع الأدوار السري';
+      document.getElementById('header-title').innerHTML = 'بطاقة <span class="text-crimson-500">الهوية</span>';
+      document.getElementById('header-subtitle').textContent = 'اقرأ دورك بعناية قبل حلول الظلام';
+
+      document.getElementById('secret-card-inner').classList.remove('rotate-y-180');
+      document.getElementById('btn-enter-night').disabled = true;
+
+      const me = gameState.players.find(p => p.isHuman);
+      const roleInfo = ROLE_DATA[me.role];
+
+      let alliesHtml = '';
+      if (me.role === 'mafia') {
+        const allies = gameState.players.filter(p => p.role === 'mafia' && !p.isHuman).map(p => p.name);
+        if (allies.length > 0) {
+          alliesHtml = `
+            <div class="mt-2 px-3 py-1.5 rounded-xl bg-crimson-950/90 border border-crimson-500/40 text-[11px] text-crimson-200">
+              شركاؤك في المافيا: <span class="font-black text-white">${allies.join(' ، ')}</span>
+            </div>
+          `;
+        }
+      }
+
+      document.getElementById('secret-card-front').innerHTML = `
+        <span class="px-3 py-0.5 rounded-full text-[11px] font-extrabold border ${roleInfo.badgeBg}">
+          ${roleInfo.team}
+        </span>
+        <div class="w-28 h-28 my-1 animate-float">
+          ${roleInfo.svg}
+        </div>
+        <div>
+          <h3 class="text-xl font-black text-white">${roleInfo.name}</h3>
+          <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">${roleInfo.ability}</p>
+          ${alliesHtml}
+        </div>
+        <p class="text-[10px] text-amber-400/90 font-bold bg-amber-500/10 px-2.5 py-1 rounded-lg">
+          💡 ${roleInfo.tip}
+        </p>
+      `;
+    }
+
+    function flipSecretCard() {
+      if (gameState.cardFlipped) return;
+      gameState.cardFlipped = true;
+      haptic('heavy');
+      document.getElementById('secret-card-inner').classList.add('rotate-y-180');
+      document.getElementById('btn-enter-night').disabled = false;
+    }
+
+    function peekMyRole() {
+      const me = gameState.players.find(p => p.isHuman);
+      const roleInfo = ROLE_DATA[me.role];
+      showToast(`دورك السري: ${roleInfo.name} (${roleInfo.team})`, 'info');
+      haptic('light');
+    }
+
+    // =========================================================================
+    // 5. NIGHT PHASE
+    // =========================================================================
+    function startNightPhase() {
+      switchScreen('screen-game');
+      document.getElementById('subview-night').classList.remove('hidden');
+      document.getElementById('subview-morning').classList.add('hidden');
+      document.getElementById('subview-day').classList.add('hidden');
+
+      renderSkyline('night');
+      document.getElementById('phase-pill').textContent = `الليلة ${gameState.round} • الظلام يخيم`;
+      document.getElementById('header-title').innerHTML = 'مرحلة <span class="text-crimson-500">الليل</span>';
+      document.getElementById('header-subtitle').textContent = 'الجميع نائم... أصحاب الأدوار ينفذون مهامهم';
+      document.getElementById('game-round-badge').textContent = `الليلة ${gameState.round}`;
+
+      gameState.selectedNightTarget = null;
+      gameState.detectiveInspectedId = null;
+      document.getElementById('detective-result-box').classList.add('hidden');
+
+      const me = gameState.players.find(p => p.isHuman);
+      const roleInfo = ROLE_DATA[me.role];
+      document.getElementById('my-role-mini-label').textContent = roleInfo.name.split(' ')[0];
+      document.getElementById('night-role-icon').innerHTML = roleInfo.svg;
+
+      const titleEl = document.getElementById('night-action-title');
+      const descEl = document.getElementById('night-action-desc');
+      const confirmBtn = document.getElementById('btn-confirm-night');
+
+      if (!me.isAlive) {
+        titleEl.textContent = 'أنت خارج الجولة (روح مراقبة)';
+        descEl.textContent = 'تم استبعادك، يمكنك متابعة أحداث الليل والنهار حتى نهاية الجولة.';
+        confirmBtn.textContent = 'تخطي الليل ⏭️';
+      } else if (me.role === 'mafia') {
+        titleEl.textContent = 'مهمة المافيا: اختر الضحية';
+        descEl.textContent = 'حدد اللاعب الذي تريد اغتياله الليلة قبل طلوع الفجر.';
+        confirmBtn.textContent = 'تأكيد الاغتيال 🗡️';
+      } else if (me.role === 'doctor') {
+        titleEl.textContent = 'مهمة الطبيب: اختر من تحميه';
+        descEl.textContent = 'اختر لاعباً (أو اختر نفسك) لإنقاذه إذا هاجمته المافيا الليلة.';
+        confirmBtn.textContent = 'تأكيد الحماية 🛡️';
+      } else if (me.role === 'detective') {
+        titleEl.textContent = 'مهمة المحقق: افحص ملف مشتبه به';
+        descEl.textContent = 'اختر لاعباً لكشف حقيقته فوراً في ملفك السري.';
+        confirmBtn.textContent = 'فحص الهوية 🔍';
+      } else if (me.role === 'sniper') {
+        if (gameState.sniperUsed) {
+          titleEl.textContent = 'القناص: نفدت ذخيرتك';
+          descEl.textContent = 'لقد استخدمت رصاصتك الوحيدة في هذه الجولة.';
+          confirmBtn.textContent = 'انتظار الفجر 🌙';
+        } else {
+          titleEl.textContent = 'القناص: هل تطلق رصاصتك؟';
+          descEl.textContent = 'اختر هدفاً لتصفيته أو اضغط المتابعة للاحتفاظ برصاصتك.';
+          confirmBtn.textContent = 'إطلاق النار / متابعة 🎯';
+        }
+      } else {
+        titleEl.textContent = 'أنت نائم في منزلك...';
+        descEl.textContent = 'اختر أكثر شخص تشك فيه لتسجيل ملاحظتك الذهنية قبل الصباح.';
+        confirmBtn.textContent = 'انتظار طلوع الفجر 🌅';
+      }
+
+      renderNightTargets();
+      startPhaseTimer(25, () => resolveNightPhase());
+    }
+
+    function renderNightTargets() {
+      const grid = document.getElementById('night-targets-grid');
+      const me = gameState.players.find(p => p.isHuman);
+      const alivePlayers = gameState.players.filter(p => p.isAlive);
+      document.getElementById('alive-counter').textContent = `${alivePlayers.length} أحياء`;
+
+      grid.innerHTML = gameState.players.map(player => {
+        const isSelected = gameState.selectedNightTarget === player.id;
+        const isSelf = player.id === me.id;
+        const isMafiaAlly = me.role === 'mafia' && player.role === 'mafia' && !isSelf;
+
+        let disabled = !player.isAlive || !me.isAlive;
+        if (me.role === 'mafia' && (isSelf || isMafiaAlly)) disabled = true;
+        if (me.role === 'detective' && isSelf) disabled = true;
+        if (me.role === 'sniper' && (isSelf || gameState.sniperUsed)) disabled = true;
+
+        return `
+          <button onclick="selectNightTarget('${player.id}')" ${disabled ? 'disabled' : ''}
+            class="p-2.5 rounded-2xl border text-right flex items-center gap-2.5 transition active:scale-95
+            ${!player.isAlive ? 'opacity-35 bg-noir-950 border-white/5 grayscale' :
+              isSelected ? 'bg-crimson-600/30 border-crimson-400 shadow-lg shadow-crimson-600/20' :
+              'bg-noir-950/80 border-white/10 hover:border-white/25'}">
+            <div class="w-9 h-9 rounded-full bg-gradient-to-tr ${player.avatarColor} flex items-center justify-center text-xs font-black text-white shrink-0">
+              ${player.name.charAt(0)}
+            </div>
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-extrabold text-white truncate">
+                ${player.name} ${isSelf ? '(أنت)' : ''}
+              </p>
+              <p class="text-[10px] font-bold ${!player.isAlive ? 'text-crimson-400' : isMafiaAlly ? 'text-crimson-400' : 'text-slate-400'}">
+                ${!player.isAlive ? '💀 مستبعد' : isMafiaAlly ? '🩸 شريك مافيا' : isSelected ? '✓ محدد' : 'على قيد الحياة'}
+              </p>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectNightTarget(targetId) {
+      haptic('light');
+      gameState.selectedNightTarget = (gameState.selectedNightTarget === targetId) ? null : targetId;
+      renderNightTargets();
+    }
+
+    function confirmNightAction() {
+      const me = gameState.players.find(p => p.isHuman);
+      haptic('medium');
+
+      if (me.isAlive && me.role === 'detective' && gameState.selectedNightTarget && !gameState.detectiveInspectedId) {
+        const target = gameState.players.find(p => p.id === gameState.selectedNightTarget);
+        gameState.detectiveInspectedId = target.id;
+        const isMafia = target.role === 'mafia';
+        const resBox = document.getElementById('detective-result-box');
+        resBox.classList.remove('hidden');
+        resBox.innerHTML = isMafia
+          ? `🚨 نتيجة التحقيق حول <span class="text-white underline">${target.name}</span>: <span class="text-crimson-400 font-black">عضو مافيا خطير!</span>`
+          : `✅ نتيجة التحقيق حول <span class="text-white underline">${target.name}</span>: <span class="text-emerald-400 font-black">مواطن بريء (ليس مافيا).</span>`;
+
+        document.getElementById('btn-confirm-night').textContent = 'متابعة إلى الصباح 🌅';
+        haptic(isMafia ? 'error' : 'success');
+        return;
+      }
+
+      clearInterval(gameState.timerInterval);
+      resolveNightPhase();
+    }
+
+    function resolveNightPhase() {
+      clearInterval(gameState.timerInterval);
+      const me = gameState.players.find(p => p.isHuman);
+      const aliveNonMafia = gameState.players.filter(p => p.isAlive && p.role !== 'mafia');
+      const aliveAll = gameState.players.filter(p => p.isAlive);
+
+      let mafiaVictimId = null;
+      if (me.isAlive && me.role === 'mafia' && gameState.selectedNightTarget) {
+        mafiaVictimId = gameState.selectedNightTarget;
+      } else if (aliveNonMafia.length > 0) {
+        mafiaVictimId = aliveNonMafia[Math.floor(Math.random() * aliveNonMafia.length)].id;
+      }
+
+      let doctorSaveId = null;
+      const doctorPlayer = gameState.players.find(p => p.isAlive && p.role === 'doctor');
+      if (doctorPlayer) {
+        doctorSaveId = doctorPlayer.isHuman
+          ? gameState.selectedNightTarget
+          : aliveAll[Math.floor(Math.random() * aliveAll.length)].id;
+      }
+
+      let sniperVictimId = null;
+      const sniperPlayer = gameState.players.find(p => p.isAlive && p.role === 'sniper');
+      if (sniperPlayer && !gameState.sniperUsed) {
+        if (sniperPlayer.isHuman && gameState.selectedNightTarget) {
+          sniperVictimId = gameState.selectedNightTarget;
+          gameState.sniperUsed = true;
+        } else if (!sniperPlayer.isHuman && gameState.round >= 2 && Math.random() < 0.35) {
+          const suspects = aliveAll.filter(p => p.id !== sniperPlayer.id);
+          if (suspects.length > 0) {
+            sniperVictimId = suspects[Math.floor(Math.random() * suspects.length)].id;
+            gameState.sniperUsed = true;
+          }
+        }
+      }
+
+      const events = [];
+      let savedByDoctor = false;
+
+      if (mafiaVictimId) {
+        if (mafiaVictimId === doctorSaveId) {
+          savedByDoctor = true;
+          const savedPlayer = gameState.players.find(p => p.id === mafiaVictimId);
+          events.push({
+            type: 'saved',
+            headline: 'معجزة طبية تنقذ المدينة!',
+            detail: `حاولت المافيا اغتيال "${savedPlayer.name}" ليلاً، لكن الطبيب تدخل وأنقذ حياته!`
+          });
+        } else {
+          const victim = gameState.players.find(p => p.id === mafiaVictimId);
+          if (victim && victim.isAlive) {
+            victim.isAlive = false;
+            events.push({
+              type: 'killed',
+              headline: 'اغتيال غادر في جنح الظلام!',
+              detail: `عُثر صباح اليوم على "${victim.name}" مفارقاً للحياة. هويته الحقيقية كانت: (${ROLE_DATA[victim.role].name}).`
+            });
+          }
+        }
+      }
+
+      if (sniperVictimId && sniperVictimId !== mafiaVictimId) {
+        const sVictim = gameState.players.find(p => p.id === sniperVictimId);
+        if (sVictim && sVictim.isAlive) {
+          sVictim.isAlive = false;
+          events.push({
+            type: 'sniper',
+            headline: 'رصاصة قناص من فوق الأسطح!',
+            detail: `أطلق القناص النار ليلاً وأردى "${sVictim.name}" قتيلاً! اتضح أنه كان: (${ROLE_DATA[sVictim.role].name}).`
+          });
+        }
+      }
+
+      if (events.length === 0) {
+        events.push({
+          type: 'quiet',
+          headline: 'ليلة هادئة بلا ضحايا',
+          detail: 'مرت الليلة بسلام واستيقظ جميع سكان المدينة سالمين.'
+        });
+      }
+
+      showMorningReport(events, savedByDoctor);
+    }
+
+    // =========================================================================
+    // 6. MORNING NEWSPAPER & DAY VOTING
+    // =========================================================================
+    function showMorningReport(events, savedByDoctor) {
+      if (checkVictoryCondition()) return;
+
+      document.getElementById('subview-night').classList.add('hidden');
+      document.getElementById('subview-morning').classList.remove('hidden');
+      document.getElementById('subview-day').classList.add('hidden');
+
+      renderSkyline('day');
+      document.getElementById('phase-pill').textContent = `صباح اليوم ${gameState.round}`;
+      document.getElementById('header-title').innerHTML = 'أخبار <span class="text-amber-400">الصباح</span>';
+      document.getElementById('header-subtitle').textContent = 'اقرأ تفاصيل ما حدث أثناء الليل';
+      document.getElementById('newspaper-day-label').textContent = `اليوم ${gameState.round}`;
+
+      document.getElementById('morning-report-content').innerHTML = events.map(ev => `
+        <div class="mb-4 p-3 rounded-2xl ${ev.type === 'saved' ? 'bg-emerald-900/15 border border-emerald-800/30' : 'bg-stone-900/10 border border-stone-800/20'}">
+          <div class="text-3xl mb-1">${ev.type === 'saved' ? '🩺✨' : ev.type === 'sniper' ? '🎯💥' : '🕯️📰'}</div>
+          <h3 class="text-lg font-black text-stone-950">${ev.headline}</h3>
+          <p class="text-xs font-bold text-stone-800 mt-1.5 leading-relaxed">${ev.detail}</p>
+        </div>
+      `).join('');
+
+      haptic(savedByDoctor ? 'success' : 'heavy');
+    }
+
+    function startDayDiscussion() {
+      document.getElementById('subview-morning').classList.add('hidden');
+      document.getElementById('subview-day').classList.remove('hidden');
+
+      document.getElementById('phase-pill').textContent = `نهار اليوم ${gameState.round} • النقاش والتصويت`;
+      document.getElementById('header-title').innerHTML = 'ساحة <span class="text-amber-400">التصويت</span>';
+      document.getElementById('header-subtitle').textContent = 'ناقشوا الأدلة وصوّتوا لإعدام المشتبه به';
+
+      gameState.selectedVoteTarget = null;
+      gameState.votes = {};
+
+      document.getElementById('day-chat-feed').innerHTML = `
+        <div class="bg-amber-500/15 border border-amber-500/30 rounded-xl p-2 text-amber-200 font-bold">
+          🎙️ الراوي: فُتح باب النقاش! صوّتوا على الشخص الذي تشكون أنه من المافيا.
+        </div>
+      `;
+
+      generateBotDayChatterAndVotes();
+      renderDayVoteGrid();
+      startPhaseTimer(40, () => concludeDayVoting());
+    }
+
+    function generateBotDayChatterAndVotes() {
+      const aliveBots = gameState.players.filter(p => p.isAlive && !p.isHuman);
+      const aliveAll = gameState.players.filter(p => p.isAlive);
+
+      const phrases = [
+        'أنا متأكد إن {target} يتصرف بغرابة من بداية الجولة!',
+        'يا جماعة لا نتسرع، خلونا نركز على تصرفات {target}.',
+        'أنا مواطن بريء تماماً، صوتي بيروح ضد {target}.',
+        'المافيا تحاول تشتتنا، أشوف إن {target} هو أكثر واحد مشبوه.',
+        'هدوء {target} اليوم مريب جداً، لازم نصوت له!'
+      ];
+
+      aliveBots.forEach((bot, idx) => {
+        let candidates = aliveAll.filter(p => p.id !== bot.id);
+        if (bot.role === 'mafia') {
+          const nonMafia = candidates.filter(p => p.role !== 'mafia');
+          if (nonMafia.length > 0) candidates = nonMafia;
+        }
+        const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+        if (chosen) {
+          gameState.votes[bot.id] = chosen.id;
+          if (idx < 4) {
+            setTimeout(() => {
+              if (document.getElementById('subview-day').classList.contains('hidden')) return;
+              const msg = phrases[Math.floor(Math.random() * phrases.length)].replace('{target}', chosen.name);
+              appendChatMessage(bot.name, msg, false);
+            }, 900 * (idx + 1));
+          }
+        }
+      });
+    }
+
+    function appendChatMessage(sender, text, isMe = false) {
+      const feed = document.getElementById('day-chat-feed');
+      const div = document.createElement('div');
+      div.className = `p-2 rounded-xl ${isMe ? 'bg-crimson-500/20 border border-crimson-500/30 mr-4' : 'bg-noir-950/90 border border-white/10 ml-4'}`;
+      div.innerHTML = `
+        <span class="font-black ${isMe ? 'text-crimson-300' : 'text-amber-400'}">${sender}:</span>
+        <span class="text-slate-200 font-medium"> ${text}</span>
+      `;
+      feed.appendChild(div);
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    function sendDayChat() {
+      const input = document.getElementById('day-chat-input');
+      const text = input.value.trim();
+      if (!text) return;
+      appendChatMessage(currentUser.name, text, true);
+      input.value = '';
+      haptic('light');
+    }
+
+    function renderDayVoteGrid() {
+      const grid = document.getElementById('day-vote-grid');
+      const me = gameState.players.find(p => p.isHuman);
+      const tally = {};
+
+      Object.values(gameState.votes).forEach(targetId => {
+        tally[targetId] = (tally[targetId] || 0) + 1;
+      });
+
+      grid.innerHTML = gameState.players.filter(p => p.isAlive).map(player => {
+        const isVotedByMe = gameState.selectedVoteTarget === player.id;
+        const count = tally[player.id] || 0;
+        const isSelf = player.id === me.id;
+
+        return `
+          <button onclick="castDayVote('${player.id}')" ${!me.isAlive || isSelf ? 'disabled' : ''}
+            class="p-2.5 rounded-2xl border text-right flex items-center justify-between gap-2 transition active:scale-95
+            ${isVotedByMe ? 'bg-amber-500/25 border-amber-400 shadow-md' : 'bg-noir-950/85 border-white/10 hover:border-white/25'}">
+            <div class="flex items-center gap-2 min-w-0">
+              <div class="w-8 h-8 rounded-full bg-gradient-to-tr ${player.avatarColor} flex items-center justify-center text-xs font-black text-white shrink-0">
+                ${player.name.charAt(0)}
+              </div>
+              <div class="min-w-0">
+                <p class="text-xs font-extrabold text-white truncate">${player.name}</p>
+                <p class="text-[10px] text-slate-400">${isVotedByMe ? 'صوتك هنا ✓' : 'اضغط للتصويت'}</p>
+              </div>
+            </div>
+            <span class="px-2 py-0.5 rounded-lg text-xs font-black ${count > 0 ? 'bg-crimson-500 text-white' : 'bg-white/10 text-slate-400'}">
+              ${count}
+            </span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function castDayVote(targetId) {
+      const me = gameState.players.find(p => p.isHuman);
+      if (!me.isAlive) return;
+      haptic('medium');
+      gameState.selectedVoteTarget = targetId;
+      gameState.votes[me.id] = targetId;
+      renderDayVoteGrid();
+    }
+
+    function concludeDayVoting() {
+      clearInterval(gameState.timerInterval);
+      const tally = {};
+      Object.values(gameState.votes).forEach(targetId => {
+        tally[targetId] = (tally[targetId] || 0) + 1;
+      });
+
+      let maxVotes = 0;
+      let topCandidateId = null;
+      let tie = false;
+
+      Object.entries(tally).forEach(([pid, count]) => {
+        if (count > maxVotes) {
+          maxVotes = count;
+          topCandidateId = pid;
+          tie = false;
+        } else if (count === maxVotes && count > 0) {
+          tie = true;
+        }
+      });
+
+      if (!topCandidateId || tie) {
+        showToast('تعادل في الأصوات! لم يتم إعدام أحد اليوم.', 'info');
+      } else {
+        const executed = gameState.players.find(p => p.id === topCandidateId);
+        if (executed) {
+          executed.isAlive = false;
+          haptic('heavy');
+          showToast(`⚖️ تم إعدام "${executed.name}" بالتصويت! دوره: ${ROLE_DATA[executed.role].name}`, 'error');
+        }
+      }
+
+      if (checkVictoryCondition()) return;
+
+      gameState.round += 1;
+      setTimeout(() => {
+        startNightPhase();
+      }, 1700);
+    }
+
+    // =========================================================================
+    // 7. VICTORY & TIMERS
+    // =========================================================================
+    function checkVictoryCondition() {
+      const aliveMafia = gameState.players.filter(p => p.isAlive && p.role === 'mafia').length;
+      const aliveCitizens = gameState.players.filter(p => p.isAlive && p.role !== 'mafia').length;
+
+      if (aliveMafia === 0) {
+        showVictoryScreen('citizens');
+        return true;
+      }
+      if (aliveMafia >= aliveCitizens) {
+        showVictoryScreen('mafia');
+        return true;
+      }
+      return false;
+    }
+
+    function showVictoryScreen(winner) {
+      clearInterval(gameState.timerInterval);
+      switchScreen('screen-victory');
+      haptic('success');
+
+      const isCitizens = winner === 'citizens';
+      renderSkyline(isCitizens ? 'day' : 'night');
+      document.getElementById('phase-pill').textContent = 'نهاية الجولة';
+      document.getElementById('header-title').innerHTML = isCitizens
+        ? 'انتصار <span class="text-amber-400">المواطنين</span>'
+        : 'سيطرة <span class="text-crimson-500">المافيا</span>';
+
+      document.getElementById('victory-banner').innerHTML = `
+        <div class="w-24 h-24 mx-auto mb-2 animate-float">
+          ${isCitizens ? ROLE_DATA.detective.svg : ROLE_DATA.mafia.svg}
+        </div>
+        <span class="px-3 py-1 rounded-full text-xs font-black ${isCitizens ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-crimson-500/20 text-crimson-300 border border-crimson-500/40'}">
+          ${isCitizens ? '🏆 طُهّرت المدينة من العصابة' : '🩸 أحكمت المافيا قبضتها على المدينة'}
+        </span>
+        <h2 class="text-2xl font-black text-white mt-2">
+          ${isCitizens ? 'فوز فريق المواطنين!' : 'فوز فريق المافيا!'}
+        </h2>
+        <p class="text-xs text-slate-300 mt-1">
+          استمرت المعركة ${gameState.round} ${gameState.round === 1 ? 'جولة' : 'جولات'}
+        </p>
+      `;
+
+      document.getElementById('victory-cast-list').innerHTML = gameState.players.map(p => {
+        const r = ROLE_DATA[p.role];
+        return `
+          <div class="flex items-center justify-between bg-noir-950/80 border border-white/10 rounded-xl px-3 py-2">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 shrink-0">${r.svg}</div>
+              <div>
+                <p class="text-xs font-extrabold text-white">${p.name} ${p.isHuman ? '(أنت)' : ''}</p>
+                <p class="text-[10px] font-bold ${r.teamColor}">${r.name}</p>
+              </div>
+            </div>
+            <span class="text-[11px] font-bold ${p.isAlive ? 'text-emerald-400' : 'text-slate-500'}">
+              ${p.isAlive ? 'نجا 🟢' : 'استُبعد 💀'}
+            </span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function resetToHome() {
+      clearInterval(gameState.timerInterval);
+      switchScreen('screen-home');
+      renderSkyline('night');
+      document.getElementById('phase-pill').textContent = 'مدينة الظلال • الإصدار الاحترافي';
+      document.getElementById('header-title').innerHTML = 'لعبة <span class="text-crimson-500">مافيا</span>';
+      document.getElementById('header-subtitle').textContent = 'الخداع، الذكاء، والبقاء للأذكى في ليل المدينة';
+    }
+
+    function startPhaseTimer(seconds, onComplete) {
+      clearInterval(gameState.timerInterval);
+      gameState.timeLeft = seconds;
+      updateTimerDisplay();
+
+      gameState.timerInterval = setInterval(() => {
+        gameState.timeLeft -= 1;
+        updateTimerDisplay();
+        if (gameState.timeLeft <= 0) {
+          clearInterval(gameState.timerInterval);
+          onComplete();
+        }
+      }, 1000);
+    }
+
+    function updateTimerDisplay() {
+      const mins = String(Math.floor(gameState.timeLeft / 60)).padStart(2, '0');
+      const secs = String(gameState.timeLeft % 60).padStart(2, '0');
+      document.getElementById('phase-timer').textContent = `${mins}:${secs}`;
+    }
+
+    // =========================================================================
+    // 8. ROOM LOBBY & TELEGRAM INVITE
+    // =========================================================================
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 5; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    function createRoom() {
+      haptic('medium');
+      gameState.mode = 'lobby';
+      gameState.roomCode = generateRoomCode();
+      gameState.lobbyMembers = [
+        { id: currentUser.id, name: currentUser.name, isHuman: true, isHost: true }
+      ];
+      document.getElementById('lobby-room-code').textContent = gameState.roomCode;
+      renderLobbyPlayers();
+      switchScreen('screen-lobby');
+    }
+
+    function joinRoom() {
+      const code = document.getElementById('join-room-code').value.trim().toUpperCase();
+      if (code.length < 4) {
+        showToast('أدخل كود غرفة صحيح!', 'error');
+        return;
+      }
+      haptic('medium');
+      gameState.mode = 'lobby';
+      gameState.roomCode = code;
+      gameState.lobbyMembers = [
+        { id: 'host_1', name: 'مؤسس الغرفة', isHuman: false, isHost: true },
+        { id: currentUser.id, name: currentUser.name, isHuman: true, isHost: false }
+      ];
+      document.getElementById('lobby-room-code').textContent = code;
+      renderLobbyPlayers();
+      switchScreen('screen-lobby');
+      showToast(`انضممت إلى الغرفة ${code}`, 'success');
+    }
+
+    function addSimulatedFriendToLobby() {
+      if (gameState.lobbyMembers.length >= 12) return;
+      const used = gameState.lobbyMembers.map(m => m.name);
+      const nextName = BOT_NAMES.find(n => !used.includes(n)) || `لاعب ${gameState.lobbyMembers.length + 1}`;
+      gameState.lobbyMembers.push({
+        id: `member_${Date.now()}_${Math.random()}`,
+        name: nextName,
+        isHuman: false,
+        isHost: false
+      });
+      haptic('light');
+      renderLobbyPlayers();
+    }
+
+    function renderLobbyPlayers() {
+      document.getElementById('lobby-player-count').textContent = gameState.lobbyMembers.length;
+      document.getElementById('lobby-players-list').innerHTML = gameState.lobbyMembers.map((m, idx) => `
+        <div class="flex items-center justify-between bg-noir-950/85 border border-white/10 rounded-xl px-3 py-2">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-full bg-gradient-to-tr ${AVATAR_GRADIENTS[idx % AVATAR_GRADIENTS.length]} flex items-center justify-center text-xs font-black text-white">
+              ${m.name.charAt(0)}
+            </div>
+            <span class="text-xs font-extrabold text-white">${m.name}</span>
+          </div>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${m.isHost ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-emerald-500/20 text-emerald-300'}">
+            ${m.isHost ? '👑 المضيف' : 'جاهز ✓'}
+          </span>
+        </div>
+      `).join('');
+    }
+
+    function startLobbyMatch() {
+      while (gameState.lobbyMembers.length < 6) {
+        addSimulatedFriendToLobby();
+      }
+      const options = {
+        doctor: document.getElementById('toggle-doctor').checked,
+        detective: document.getElementById('toggle-detective').checked,
+        sniper: document.getElementById('toggle-sniper').checked
+      };
+      gameState.players = assignRoles(gameState.lobbyMembers, options);
+      gameState.round = 1;
+      gameState.sniperUsed = false;
+      gameState.cardFlipped = false;
+      prepareRoleRevealScreen();
+    }
+
+    function leaveLobby() {
+      resetToHome();
+    }
+
+    function copyRoomCode() {
+      const code = gameState.roomCode;
+      const temp = document.createElement('input');
+      temp.value = code;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      haptic('success');
+      showToast(`تم نسخ كود الغرفة: ${code}`, 'success');
+    }
+
+    function shareRoomToTelegram() {
+      const text = `🕵️‍♂️ انضم معي الآن في لعبة مافيا نوار!\n🔑 كود الغرفة: ${gameState.roomCode}`;
+      const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(window.location.href)}&text=${encodeURIComponent(text)}`;
+      if (tg?.openTelegramLink) {
+        tg.openTelegramLink(shareUrl);
+      } else {
+        window.open(shareUrl, '_blank');
+      }
+    }
+
+    // =========================================================================
+    // 9. ROLES GALLERY & MODALS
+    // =========================================================================
+    function populateRoleArtworks() {
+      document.getElementById('home-mafia-emblem').innerHTML = ROLE_DATA.mafia.svg;
+      document.getElementById('home-detective-emblem').innerHTML = ROLE_DATA.detective.svg;
+
+      document.getElementById('home-role-strip').innerHTML = Object.values(ROLE_DATA).map(role => `
+        <button onclick="openRolesGallery()" class="bg-noir-950/90 hover:bg-noir-800 border border-white/10 rounded-xl p-1.5 flex flex-col items-center gap-1 transition active:scale-95">
+          <div class="w-11 h-11">${role.svg}</div>
+          <span class="text-[10px] font-extrabold text-slate-200 truncate w-full text-center">${role.name.split(' ')[0]}</span>
+        </button>
+      `).join('');
+
+      document.getElementById('roles-gallery-list').innerHTML = Object.values(ROLE_DATA).map(role => `
+        <div class="bg-noir-950/90 border ${role.borderColor} rounded-2xl p-3.5 flex items-start gap-3.5">
+          <div class="w-16 h-16 shrink-0">${role.svg}</div>
+          <div class="flex-1">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-black text-white">${role.name}</h3>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${role.badgeBg}">${role.team}</span>
+            </div>
+            <p class="text-xs text-slate-300 mt-1 leading-relaxed">${role.ability}</p>
+            <p class="text-[11px] text-amber-400/90 mt-1.5 font-semibold">💡 ${role.tip}</p>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openRolesGallery() {
+      haptic('light');
+      document.getElementById('modal-roles').classList.remove('hidden');
+    }
+
+    function closeRolesGallery() {
+      document.getElementById('modal-roles').classList.add('hidden');
+    }
+
+    function openBotGuide() {
+      haptic('light');
+      document.getElementById('modal-bot').classList.remove('hidden');
+    }
+
+    function closeBotGuide() {
+      document.getElementById('modal-bot').classList.add('hidden');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderSkyline('night');
+      populateRoleArtworks();
+      initTelegramIntegration();
+    });
+  </script>
+</body>
+</html>
